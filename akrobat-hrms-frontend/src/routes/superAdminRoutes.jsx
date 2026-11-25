@@ -35,6 +35,9 @@ const LeaveRequests = lazy(
   () => import("../pages/super-admin/LeaveRequests.jsx"),
 );
 const LeaveBalance = lazy(() => import("../pages/hr-admin/LeaveBalance.jsx"));
+// Same Attendance Overview page HR uses (incl. "Log check-in" / "Log a
+// missed checkout"). Super Admin passes the backend EDIT_ATTENDANCE gate.
+const Attendance = lazy(() => import("../pages/hr-admin/Attendance.jsx"));
 const OrganizationDepartments = lazy(
   () => import("../pages/super-admin/OrganizationDepartments.jsx"),
 );
@@ -95,6 +98,7 @@ export const superAdminRoutes = [
   // { path: "employees/managers", element: <EmployeesManagers /> },
   { path: "leave/requests", element: <LeaveRequests /> },
   { path: "leave/balance", element: <LeaveBalance /> },
+  { path: "attendance", element: <Attendance /> },
   {
     path: "attendance/live-tracking",
     element: (

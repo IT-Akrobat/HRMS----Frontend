@@ -9,17 +9,18 @@ import {
   MapPin,
   Moon,
   Pencil,
+  Plus,
   Save,
   Search,
-  Sparkles,
   Timer,
   Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "../../components/common/Avatar";
 import Modal from "../../components/common/Modal";
-import PageHeader from "../../components/common/PageHeader";
 import SearchInput from "../../components/common/SearchInput";
+import SelectDropdown from "../../components/common/SelectDropdown";
+import ToggleSwitch from "../../components/common/ToggleSwitch";
 import DatePicker from "../../components/layout/DatePicker";
 import { useToast } from "../../context/ToastContext";
 import { useAttendanceLiveUpdates } from "../../hooks/Useattendanceliveupdates";
@@ -99,12 +100,11 @@ function toLocalTimePart(iso) {
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
-// "Select checkout time" picker redesigned to match the missed-checkout
-// dialog mock: two number boxes (Hour / Minute) with an up/down stepper
-// each — clicking an arrow directly increments or decrements that
-// value and wraps at the ends (12 -> 1, 59 -> 0 and back), no dropdown
-// list to open/close. Controlled on an "HH:mm" (24h) string, same
-// contract the old picker used, so callers didn't need to change.
+// Compact time picker (shared by the missed-checkout and missed-check-in
+// dialogs): Hour / Minute boxes with small up/down steppers + an AM/PM
+// segmented pill, all on one short row. Clicking an arrow increments or
+// decrements and wraps at the ends (12 -> 1, 59 -> 0). Controlled on an
+// "HH:mm" (24h) string.
 function TimeSpinnerBox({ label, value, min, max, onChange }) {
   function step(delta) {
     const base = value ?? min;
@@ -114,45 +114,47 @@ function TimeSpinnerBox({ label, value, min, max, onChange }) {
   }
 
   return (
-    <div className="flex-1 min-w-0 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-center">
-      <div className="text-xs font-medium text-slate-500 mb-0.5">{label}</div>
-      <button
-        type="button"
-        onClick={() => step(1)}
-        aria-label={`Increase ${label.toLowerCase()}`}
-        className="w-full flex justify-center text-slate-400 hover:text-slate-600 py-0.5"
-      >
-        <ChevronUp size={16} />
-      </button>
-      <div className="text-3xl font-bold text-slate-800 tabular-nums leading-tight py-0.5">
-        {value != null ? pad2(value) : "--"}
+    <div className="flex-1 min-w-0">
+      <div className="text-[11px] font-medium text-slate-500 mb-1">{label}</div>
+      <div className="flex items-center h-11 rounded-lg bg-white border border-slate-200 pl-3 pr-1">
+        <span className="flex-1 text-xl font-bold text-slate-800 tabular-nums">
+          {value != null ? pad2(value) : "--"}
+        </span>
+        <div className="flex flex-col">
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label={`Increase ${label.toLowerCase()}`}
+            className="text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded px-1.5 py-0.5"
+          >
+            <ChevronUp size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label={`Decrease ${label.toLowerCase()}`}
+            className="text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded px-1.5 py-0.5"
+          >
+            <ChevronDown size={14} />
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={() => step(-1)}
-        aria-label={`Decrease ${label.toLowerCase()}`}
-        className="w-full flex justify-center text-slate-400 hover:text-slate-600 py-0.5"
-      >
-        <ChevronDown size={16} />
-      </button>
     </div>
   );
 }
 
-// Vertical AM/PM capsule — filled navy on the selected half, matching
-// the mock (rather than the old horizontal-column AM/PM buttons).
 function MeridiemToggle({ isPm, onChange }) {
   return (
-    <div className="w-16 shrink-0 rounded-xl bg-slate-50 border border-slate-100 p-1 flex flex-col gap-1">
+    <div className="shrink-0 flex h-11 rounded-lg bg-white border border-slate-200 p-0.5 gap-0.5">
       {[false, true].map((pm) => (
         <button
           type="button"
           key={pm ? "PM" : "AM"}
           onClick={() => onChange(pm)}
-          className={`flex-1 rounded-lg text-sm font-semibold transition-colors ${
+          className={`px-3 rounded-md text-sm font-semibold transition-colors ${
             isPm === pm
               ? "bg-blue-950 text-white"
-              : "text-slate-400 hover:bg-white"
+              : "text-slate-400 hover:bg-slate-50"
           }`}
         >
           {pm ? "PM" : "AM"}
@@ -174,8 +176,8 @@ function InlineTimePicker({ value, onChange, helperText }) {
   }
 
   return (
-    <div className="flex items-start gap-4">
-      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+    <div>
+      <div className="flex items-end gap-2">
         <TimeSpinnerBox
           label="Hour"
           value={hour12}
@@ -183,7 +185,7 @@ function InlineTimePicker({ value, onChange, helperText }) {
           max={12}
           onChange={(n) => emit({ nextHour12: n })}
         />
-        <span className="text-xl font-bold text-slate-300 mt-4">:</span>
+        <span className="pb-2.5 text-lg font-bold text-slate-300">:</span>
         <TimeSpinnerBox
           label="Minute"
           value={minute}
@@ -193,23 +195,10 @@ function InlineTimePicker({ value, onChange, helperText }) {
         />
         <MeridiemToggle isPm={isPm} onChange={(pm) => emit({ nextPm: pm })} />
       </div>
-
-      {/* Decorative preview panel — desktop-only breathing room next to
-          the pickers, mirroring the mock's clock illustration + helper
-          copy. Hidden on narrow screens rather than squeezed in. */}
       {helperText && (
-        <div className="hidden sm:flex flex-col items-center text-center w-32 shrink-0 border-l border-slate-100 pl-4 ml-1">
-          <div className="relative w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center mb-2">
-            <Clock size={22} className="text-blue-900" />
-            <Sparkles
-              size={12}
-              className="absolute -top-1 -right-1 text-orange-400"
-            />
-          </div>
-          <p className="text-[11px] leading-snug text-slate-500">
-            {helperText}
-          </p>
-        </div>
+        <p className="mt-2 text-[11px] leading-snug text-slate-500">
+          {helperText}
+        </p>
       )}
     </div>
   );
@@ -291,7 +280,7 @@ function workedMinutes(record, isToday) {
 const TL_GRID =
   "grid grid-cols-[230px_minmax(0,1fr)_84px_36px] gap-3 items-center px-4";
 
-function AttendanceTimeline({ rows, dayStr, isToday, onEdit }) {
+function AttendanceTimeline({ rows, dayStr, isToday, onEdit, onLogCheckIn }) {
   const nowMins = isToday
     ? (Date.now() - new Date(`${dayStr}T00:00:00`).getTime()) / 60000
     : null;
@@ -431,7 +420,13 @@ function AttendanceTimeline({ rows, dayStr, isToday, onEdit }) {
                 <Pencil size={14} />
               </button>
             ) : (
-              <span />
+              <button
+                onClick={() => onLogCheckIn?.(emp)}
+                title="Log missed check-in"
+                className="text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg p-1.5"
+              >
+                <LogIn size={14} />
+              </button>
             )}
           </div>
         );
@@ -820,7 +815,7 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
             own icon/heading/description instead of the picker sitting
             bare on the modal body. */}
         <div className="rounded-xl bg-slate-50/70 border border-slate-200 p-4">
-          <div className="flex items-start gap-2.5 mb-4">
+          <div className="flex items-start gap-2.5 mb-3">
             <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#0b1f45] text-white shrink-0">
               <AlarmClock size={16} />
             </span>
@@ -857,6 +852,223 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
   );
 }
 
+// HR / Super Admin logs a MISSED CHECK-IN. Counterpart of
+// EditAttendanceModal above: that one can only fix a row that already
+// exists (forgotten checkout), but an employee who never checked in has
+// no row at all -- so this creates it via POST /attendance/manual. The
+// backend computes late_minutes from the check-in time, and (if the
+// optional checkout is also given) working hours / OT / status, the same
+// way a normal check-in/checkout would.
+function ManualCheckInModal({
+  open,
+  employees,
+  defaultEmployeeId,
+  dateStr,
+  onClose,
+  onSaved,
+}) {
+  const { showToast } = useToast();
+  const [employeeId, setEmployeeId] = useState("");
+  const [checkInTime, setCheckInTime] = useState("09:00");
+  const [alsoCheckOut, setAlsoCheckOut] = useState(false);
+  const [checkOutTime, setCheckOutTime] = useState("18:00");
+  const [saving, setSaving] = useState(false);
+
+  // Reset every time the modal is (re)opened.
+  useEffect(() => {
+    if (!open) return;
+    setEmployeeId(defaultEmployeeId || "");
+    setCheckInTime("09:00");
+    setAlsoCheckOut(false);
+    setCheckOutTime("18:00");
+  }, [open, defaultEmployeeId]);
+
+  const selected = employees.find((e) => e.id === employeeId);
+  const employeeOptions = useMemo(
+    () =>
+      [...employees]
+        .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || ""))
+        .map((e) => ({
+          value: e.id,
+          label: `${e.full_name} (${e.employee_id})`,
+        })),
+    [employees],
+  );
+
+  const checkInIso = combineDateAndTimeToServerISOString(dateStr, checkInTime);
+  const checkOutIso = alsoCheckOut
+    ? combineDateAndTimeToServerISOString(dateStr, checkOutTime, checkInIso)
+    : null;
+  const checkOutRolled =
+    !!checkOutIso && toLocalDatePart(checkOutIso) !== dateStr;
+
+  async function handleSave() {
+    if (!employeeId) {
+      showToast({
+        title: "Select an employee",
+        icon: AlertTriangle,
+        iconClassName: "text-orange-500 bg-orange-50",
+      });
+      return;
+    }
+    if (!checkInIso || (alsoCheckOut && !checkOutIso)) {
+      showToast({
+        title: "Pick the time",
+        icon: AlertTriangle,
+        iconClassName: "text-orange-500 bg-orange-50",
+      });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await apiClient.post("/attendance/manual", {
+        employee_id: employeeId,
+        attendance_date: dateStr,
+        check_in_time: checkInIso,
+        ...(checkOutIso ? { check_out_time: checkOutIso } : {}),
+      });
+      showToast({
+        title: "Check-in logged",
+        message: `${selected?.full_name || "Employee"} is now marked present for ${dateStr}.`,
+        icon: CheckCircle2,
+        iconClassName: "text-emerald-600 bg-emerald-50",
+      });
+      onSaved?.();
+      onClose?.();
+    } catch (err) {
+      showToast({
+        title: "Couldn't log check-in",
+        message: err.message,
+        icon: AlertTriangle,
+        iconClassName: "text-orange-500 bg-orange-50",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      width="max-w-xl"
+      title="Log a missed check-in"
+      subtitle={dateStr}
+      icon={
+        <div className="relative w-12 h-12 rounded-full bg-[#0b1f45] flex items-center justify-center">
+          <LogIn size={22} className="text-white" />
+          <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-orange-500 border-2 border-white flex items-center justify-center text-white text-[11px] font-bold leading-none">
+            !
+          </span>
+        </div>
+      }
+      footer={
+        <>
+          <button
+            onClick={onClose}
+            disabled={saving}
+            className="px-5 py-2.5 text-sm font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium text-white bg-[#0b1f45] rounded-lg hover:bg-[#13306b] disabled:opacity-50"
+          >
+            <Save size={15} />
+            {saving ? "Saving..." : "Save"}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {/* Employee card -- same card layout as the time pickers below. */}
+        <div className="rounded-xl bg-slate-50/70 border border-slate-200 p-4">
+          <div className="flex items-start gap-2.5 mb-3">
+            <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#0b1f45] text-white shrink-0">
+              <Users size={16} />
+            </span>
+            <div>
+              <div className="text-sm font-semibold text-slate-800">
+                Select employee
+              </div>
+              <div className="text-xs text-slate-500">
+                Only employees with no attendance record for {dateStr} are
+                listed.
+              </div>
+            </div>
+          </div>
+          <SelectDropdown
+            value={employeeId}
+            onChange={setEmployeeId}
+            options={employeeOptions}
+            placeholder="Select an employee"
+            searchable
+            searchPlaceholder="Search by name or ID..."
+            emptyText="No matching employee"
+            disabled={employeeOptions.length === 0}
+            triggerClassName="py-2.5"
+          />
+          {employeeOptions.length === 0 && (
+            <p className="text-xs text-slate-400 mt-2">
+              Everyone already has an attendance record for this day.
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-xl bg-slate-50/70 border border-slate-200 p-4">
+          <div className="flex items-start gap-2.5 mb-3">
+            <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#0b1f45] text-white shrink-0">
+              <LogIn size={16} />
+            </span>
+            <div>
+              <div className="text-sm font-semibold text-slate-800">
+                Select check-in time
+              </div>
+              <div className="text-xs text-slate-500">
+                Late minutes are calculated from this time.
+              </div>
+            </div>
+          </div>
+          <InlineTimePicker value={checkInTime} onChange={setCheckInTime} />
+        </div>
+
+        <div className="rounded-xl bg-slate-50/70 border border-slate-200 px-4">
+          <ToggleSwitch
+            checked={alsoCheckOut}
+            onChange={setAlsoCheckOut}
+            label="Also log the check-out time"
+            description="Use this if they forgot to check out as well."
+          />
+        </div>
+
+        {alsoCheckOut && (
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200 p-4">
+            <div className="flex items-start gap-2.5 mb-3">
+              <span className="grid place-items-center w-8 h-8 rounded-lg bg-[#0b1f45] text-white shrink-0">
+                <AlarmClock size={16} />
+              </span>
+              <div className="text-sm font-semibold text-slate-800">
+                Select check-out time
+              </div>
+            </div>
+            <InlineTimePicker value={checkOutTime} onChange={setCheckOutTime} />
+            {checkOutRolled && (
+              <p className="flex items-center gap-1.5 text-xs text-slate-500 mt-3">
+                <Moon size={12} className="text-slate-400 shrink-0" />
+                Earlier than check-in — this will be logged as a check-out on
+                the next day.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 const PAGE_SIZE = 10;
 const PAGE_SIZE_MOBILE = 8; // smaller batches for the mobile "Load more" button
 
@@ -865,6 +1077,12 @@ export default function HrAttendanceOverview() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [editingRecord, setEditingRecord] = useState(null);
+  // Missed check-in modal: { open, employeeId } -- employeeId preselects
+  // the employee when opened from an absent row's button.
+  const [manualCheckIn, setManualCheckIn] = useState({
+    open: false,
+    employeeId: "",
+  });
 
   // Mobile-only UI state — desktop layout doesn't use these.
   const [mobileVisibleCount, setMobileVisibleCount] =
@@ -1070,43 +1288,43 @@ export default function HrAttendanceOverview() {
     <div>
       {/* =================== DESKTOP (timeline) =================== */}
       <div className="hidden lg:block">
-        <PageHeader
-          title="Attendance Overview"
-          subtitle="Company-wide check-in status for the selected day."
-          actions={
-            <div className="flex items-center gap-2">
-              <div className="border border-slate-200 rounded-lg px-3 py-1.5">
-                <DatePicker
-                  value={selectedDate}
-                  max={toLocalISODate()}
-                  onChange={(iso) => setSelectedDate(iso)}
-                />
-              </div>
-              {!isToday && (
-                <button
-                  onClick={() => setSelectedDate(toLocalISODate())}
-                  className="text-sm font-medium text-orange-600 hover:underline whitespace-nowrap"
-                >
-                  Jump to today
-                </button>
-              )}
-              <div className="relative w-72">
-                <Search
-                  size={15}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <SearchInput
-                  value={search}
-                  onChange={setSearch}
-                  placeholder="Search by name or employee ID..."
-                  className="w-full sm:w-64"
-                  iconSize={14}
-                  inputClassName="py-2"
-                />
-              </div>
+        {/* Header: title on the left, ALL actions on the same line on the
+            right. Search is the flexible item, so it shrinks instead of
+            letting anything wrap to a new row. */}
+        <div className="flex items-start justify-between gap-4 mb-6">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold text-slate-800 whitespace-nowrap">
+              Attendance Overview
+            </h1>
+            <p className="text-sm text-slate-500 mt-1 truncate">
+              Company-wide check-in status for the selected day.
+            </p>
+          </div>
+          <div className="flex flex-nowrap items-center gap-2 min-w-0">
+            <div className="shrink-0 border border-slate-200 rounded-lg px-3 py-1.5">
+              <DatePicker
+                value={selectedDate}
+                max={toLocalISODate()}
+                onChange={(iso) => setSelectedDate(iso)}
+              />
             </div>
-          }
-        />
+            <button
+              onClick={() => setManualCheckIn({ open: true, employeeId: "" })}
+              className="shrink-0 flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0b1f45] px-3 py-2 text-sm font-medium text-white hover:bg-[#13306b]"
+            >
+              <Plus size={15} />
+              Log check-in
+            </button>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search by name or employee ID..."
+              className="flex-1 min-w-[8rem] w-64 max-w-[16rem]"
+              iconSize={14}
+              inputClassName="py-2"
+            />
+          </div>
+        </div>
 
         {loadError && (
           <div className="flex items-center gap-2 text-orange-600 bg-orange-50 border border-orange-100 rounded-lg px-4 py-3 text-sm mb-5">
@@ -1197,12 +1415,20 @@ export default function HrAttendanceOverview() {
         </div>
 
         {recordsLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3, 4].map((i) => (
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            <div className="h-10 bg-slate-50 border-b border-slate-200" />
+            {[1, 2, 3, 4, 5].map((i) => (
               <div
                 key={i}
-                className="h-14 bg-slate-100 rounded-xl animate-pulse"
-              />
+                className="h-[84px] px-4 flex items-center gap-3 border-b border-slate-100 last:border-b-0"
+              >
+                <div className="w-10 h-10 rounded-full bg-slate-100 animate-pulse" />
+                <div className="space-y-2 w-40">
+                  <div className="h-3 bg-slate-100 rounded animate-pulse" />
+                  <div className="h-2.5 w-16 bg-slate-100 rounded animate-pulse" />
+                </div>
+                <div className="flex-1 h-5 bg-slate-100 rounded-full animate-pulse" />
+              </div>
             ))}
           </div>
         ) : timelineRows.length === 0 ? (
@@ -1217,6 +1443,9 @@ export default function HrAttendanceOverview() {
               dayStr={selectedDate}
               isToday={isToday}
               onEdit={setEditingRecord}
+              onLogCheckIn={(emp) =>
+                setManualCheckIn({ open: true, employeeId: emp?.id || "" })
+              }
             />
 
             {tlTotalPages > 1 && (
@@ -1314,6 +1543,13 @@ export default function HrAttendanceOverview() {
                 Today
               </button>
             )}
+            <button
+              onClick={() => setManualCheckIn({ open: true, employeeId: "" })}
+              className="shrink-0 flex items-center gap-1 rounded-lg bg-[#0b1f45] px-3 py-2 text-xs font-medium text-white"
+            >
+              <Plus size={14} />
+              Log check-in
+            </button>
           </div>
         </div>
 
@@ -1446,6 +1682,15 @@ export default function HrAttendanceOverview() {
       <EditAttendanceModal
         record={editingRecord}
         onClose={() => setEditingRecord(null)}
+        onSaved={loadDayData}
+      />
+
+      <ManualCheckInModal
+        open={manualCheckIn.open}
+        employees={absentEmployees}
+        defaultEmployeeId={manualCheckIn.employeeId}
+        dateStr={selectedDate}
+        onClose={() => setManualCheckIn({ open: false, employeeId: "" })}
         onSaved={loadDayData}
       />
     </div>
