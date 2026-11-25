@@ -298,6 +298,11 @@ export const NAVIGATION_CONFIG = {
         { label: "Leave Balance", path: "/super-admin/leave/balance" },
       ],
     },
+    {
+      label: "Attendance",
+      icon: Clock,
+      path: "/super-admin/attendance",
+    },
     // Live Site Tracking + OT Calculator are Dashboard tabs on web; mobile
     // keeps them in the sidebar.
     {

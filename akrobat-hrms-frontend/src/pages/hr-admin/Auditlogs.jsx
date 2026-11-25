@@ -64,6 +64,7 @@ const ACTION_META = {
   CREATE: { icon: Plus, text: "text-blue-600", bg: "bg-blue-50" },
   APPLY: { icon: Plus, text: "text-blue-600", bg: "bg-blue-50" },
   UPDATE: { icon: Pencil, text: "text-amber-600", bg: "bg-amber-50" },
+  ADMIN_CREATE: { icon: Plus, text: "text-blue-600", bg: "bg-blue-50" },
   ADMIN_UPDATE: { icon: Pencil, text: "text-amber-600", bg: "bg-amber-50" },
   DELETE: { icon: Trash2, text: "text-orange-600", bg: "bg-orange-50" },
   LOGIN: { icon: LogIn, text: "text-violet-600", bg: "bg-violet-50" },
