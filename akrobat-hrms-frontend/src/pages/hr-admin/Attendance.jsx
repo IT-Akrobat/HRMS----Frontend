@@ -101,25 +101,70 @@ function toLocalTimePart(iso) {
 const pad2 = (n) => String(n).padStart(2, "0");
 
 // Compact time picker (shared by the missed-checkout and missed-check-in
-// dialogs): Hour / Minute boxes with small up/down steppers + an AM/PM
+// dialogs): Hour / Minute boxes you can type into directly (or nudge with
+// the small up/down steppers / arrow keys) + an AM/PM
 // segmented pill, all on one short row. Clicking an arrow increments or
 // decrements and wraps at the ends (12 -> 1, 59 -> 0). Controlled on an
 // "HH:mm" (24h) string.
 function TimeSpinnerBox({ label, value, min, max, onChange }) {
-  function step(delta) {
+  // While the box is focused we show what the user is typing (the draft);
+  // otherwise it shows the committed value, zero-padded.
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  function nextValue(delta) {
     const base = value ?? min;
     const range = max - min + 1;
-    const next = ((((base - min + delta) % range) + range) % range) + min;
-    onChange(next);
+    return ((((base - min + delta) % range) + range) % range) + min;
+  }
+  function step(delta) {
+    onChange(nextValue(delta));
   }
 
   return (
     <div className="flex-1 min-w-0">
       <div className="text-[11px] font-medium text-slate-500 mb-1">{label}</div>
       <div className="flex items-center h-11 rounded-lg bg-white border border-slate-200 pl-3 pr-1">
-        <span className="flex-1 text-xl font-bold text-slate-800 tabular-nums">
-          {value != null ? pad2(value) : "--"}
-        </span>
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={2}
+          aria-label={label}
+          placeholder="--"
+          value={focused ? draft : value != null ? pad2(value) : ""}
+          onFocus={(e) => {
+            setDraft(value != null ? pad2(value) : "");
+            setFocused(true);
+            e.target.select();
+          }}
+          onChange={(e) => {
+            let digits = e.target.value.replace(/\D/g, "").slice(0, 2);
+            let n = digits === "" ? null : Number(digits);
+            // Two digits that overflow the range (e.g. "57" for an hour)
+            // -> treat the last digit as a fresh start.
+            if (n != null && (n > max || (digits.length === 2 && n < min))) {
+              digits = digits.slice(-1);
+              n = Number(digits);
+            }
+            setDraft(digits);
+            if (n != null && n >= min && n <= max) onChange(n);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              step(1);
+              setDraft(pad2(nextValue(1)));
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              step(-1);
+              setDraft(pad2(nextValue(-1)));
+            } else if (e.key === "Enter") {
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => setFocused(false)}
+          className="flex-1 min-w-0 w-full bg-transparent text-xl font-bold text-slate-800 tabular-nums outline-none placeholder:text-slate-300"
+        />
         <div className="flex flex-col">
           <button
             type="button"
@@ -640,6 +685,12 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
   const [checkOutTime, setCheckOutTime] = useState(() =>
     toLocalTimePart(record?.check_out_time),
   );
+  // Check-in can be corrected here too (e.g. a manually logged check-in
+  // with the wrong time). It stays read-only until HR clicks "Change".
+  const [checkInTime, setCheckInTime] = useState(() =>
+    toLocalTimePart(record?.check_in_time),
+  );
+  const [editingCheckIn, setEditingCheckIn] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const open = !!record;
@@ -674,10 +725,13 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
   // roll-over (see its comment) would land the current picker
   // selection, so the modal can surface it instead of silently filing
   // an overnight checkout under the next day with no explanation.
+  const newCheckInIso = editingCheckIn
+    ? combineDateAndTimeToServerISOString(checkOutDate, checkInTime)
+    : record?.check_in_time;
   const previewCheckoutIso = combineDateAndTimeToServerISOString(
     checkOutDate,
     checkOutTime,
-    record?.check_in_time,
+    newCheckInIso,
   );
   const rolledToNextDay =
     !!previewCheckoutIso &&
@@ -694,10 +748,14 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
   useEffect(() => {
     if (!record) return;
     setCheckOutTime(toLocalTimePart(record.check_out_time));
+    setCheckInTime(toLocalTimePart(record.check_in_time));
+    setEditingCheckIn(false);
   }, [record]);
 
   async function handleSave() {
-    if (!checkOutDate || !checkOutTime) {
+    // Checkout is only mandatory when HR is NOT editing the check-in --
+    // someone fixing just a wrong check-in time may not have a checkout yet.
+    if (!checkOutDate || (!checkOutTime && !editingCheckIn)) {
       showToast({
         title: "Pick a check-out time",
         icon: AlertTriangle,
@@ -705,20 +763,27 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
       });
       return;
     }
+    if (editingCheckIn && !checkInTime) {
+      showToast({
+        title: "Pick a check-in time",
+        icon: AlertTriangle,
+        iconClassName: "text-orange-500 bg-orange-50",
+      });
+      return;
+    }
 
-    // check_in_time is deliberately left out of the payload -- this
-    // modal only ever fixes a forgotten checkout, so the existing
-    // check-in stays exactly as it was. admin_update_attendance only
-    // touches fields present in the request body, and its
-    // working_minutes/overtime recompute already falls back to the
-    // row's current check_in_time when this key is absent.
-    const payload = {
-      check_out_time: combineDateAndTimeToServerISOString(
+    // Only send the fields HR actually changed. admin_update_attendance
+    // only touches keys present in the body and recomputes working
+    // minutes / overtime / status from the final check-in + check-out.
+    const payload = {};
+    if (editingCheckIn) payload.check_in_time = newCheckInIso;
+    if (checkOutTime) {
+      payload.check_out_time = combineDateAndTimeToServerISOString(
         checkOutDate,
         checkOutTime,
-        record?.check_in_time,
-      ),
-    };
+        newCheckInIso,
+      );
+    }
 
     setSaving(true);
     try {
@@ -750,7 +815,7 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
       open={open}
       onClose={onClose}
       width="max-w-xl"
-      title="Log a missed checkout"
+      title={editingCheckIn ? "Edit attendance times" : "Log a missed checkout"}
       subtitle={
         record
           ? `${record.employees?.full_name || "Employee"} — ${
@@ -791,24 +856,46 @@ function EditAttendanceModal({ record, onClose, onSaved }) {
             plain gray inline row this used to be, with the check-in
             time set off on the right by a divider, matching the mock's
             "Checked in" info card. */}
-        <div className="flex items-center gap-3 rounded-xl bg-[#eef3ff] border border-blue-100 px-4 py-3">
-          <span className="grid place-items-center w-9 h-9 rounded-full bg-[#0b1f45] text-white shrink-0">
-            <LogIn size={16} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-800">
-              Checked in
-            </div>
-          </div>
-          <div className="ml-auto pl-4 border-l border-blue-200 flex items-center gap-1.5 shrink-0">
-            <Clock size={14} className="text-slate-400" />
-            <div>
-              <div className="text-sm font-bold text-slate-800 tabular-nums leading-tight">
-                {record?.check_in_time ? formatTime(record.check_in_time) : "—"}
+        <div className="rounded-xl bg-[#eef3ff] border border-blue-100 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="grid place-items-center w-9 h-9 rounded-full bg-[#0b1f45] text-white shrink-0">
+              <LogIn size={16} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-slate-800">
+                Checked in
               </div>
-              <div className="text-[10px] text-slate-400">Check-in time</div>
+              <button
+                type="button"
+                onClick={() => setEditingCheckIn((v) => !v)}
+                className="text-xs font-medium text-blue-700 hover:underline"
+              >
+                {editingCheckIn ? "Keep original" : "Change check-in time"}
+              </button>
+            </div>
+            <div className="ml-auto pl-4 border-l border-blue-200 flex items-center gap-1.5 shrink-0">
+              <Clock size={14} className="text-slate-400" />
+              <div>
+                <div className="text-sm font-bold text-slate-800 tabular-nums leading-tight">
+                  {record?.check_in_time
+                    ? formatTime(record.check_in_time)
+                    : "—"}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  {editingCheckIn ? "Current" : "Check-in time"}
+                </div>
+              </div>
             </div>
           </div>
+          {editingCheckIn && (
+            <div className="mt-3 pt-3 border-t border-blue-200">
+              <InlineTimePicker
+                value={checkInTime}
+                onChange={setCheckInTime}
+                helperText={`The selected time will be saved as the check-in time for ${checkOutDate}.`}
+              />
+            </div>
+          )}
         </div>
 
         {/* Picker card — matches the mock's light slate panel with its

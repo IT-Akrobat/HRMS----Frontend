@@ -63,7 +63,10 @@ export function LocationFormModal({ mode, location, onClose, onSaved }) {
     latitude: typeof location?.latitude === "number" ? location.latitude : null,
     longitude:
       typeof location?.longitude === "number" ? location.longitude : null,
-    radius: location?.radius ?? 100,
+    // No longer asked in the form (site-visit "Arrived" and "Out of range"
+    // both use a fixed 500m now). Existing sites keep their stored value;
+    // new sites get 500 because the API still requires a radius.
+    radius: location?.radius ?? 500,
   }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -89,10 +92,6 @@ export function LocationFormModal({ mode, location, onClose, onSaved }) {
       typeof form.longitude !== "number"
     ) {
       setError("Please pick the site's location on the map.");
-      return;
-    }
-    if (!form.radius || Number(form.radius) <= 0) {
-      setError("Geofence radius must be a positive number of meters.");
       return;
     }
 
@@ -172,20 +171,6 @@ export function LocationFormModal({ mode, location, onClose, onSaved }) {
                   value={form.location_code}
                   onChange={(e) => set("location_code", e.target.value)}
                   placeholder="e.g. SG-MB-01"
-                />
-              </Field>
-              <Field
-                label="Geofence Radius (meters)"
-                required
-                hint="Employees must be within this radius of the pin to check in."
-              >
-                <input
-                  type="number"
-                  min="1"
-                  className={inputCls}
-                  value={form.radius}
-                  onChange={(e) => set("radius", e.target.value)}
-                  placeholder="100"
                 />
               </Field>
               <Field label="Address">

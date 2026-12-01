@@ -9,11 +9,11 @@ import {
   MapPin,
   Pencil,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Modal from "../../components/common/Modal";
+import SearchInput from "../../components/common/SearchInput";
 import DatePicker from "../../components/layout/DatePicker";
 import { apiClient } from "../../services/apiClient";
 import {
@@ -622,18 +622,12 @@ export default function SecurityAuditLogs() {
           </div>
 
           <div className="w-full sm:w-auto shrink-0 order-1 sm:order-none">
-            <div className="relative w-full sm:w-64">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search this page..."
-                className="w-full pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-orange-500/30"
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search this page..."
+              className="w-full sm:w-64"
+            />
           </div>
         </div>
 

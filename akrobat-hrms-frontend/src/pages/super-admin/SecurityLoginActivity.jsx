@@ -4,12 +4,12 @@ import {
   Laptop,
   LogIn,
   Monitor,
-  Search,
   Smartphone,
-  Tablet
+  Tablet,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../../components/common/PageHeader";
+import SearchInput from "../../components/common/SearchInput";
 import { apiClient } from "../../services/apiClient";
 import { parseServerDate } from "../../utils/date";
 
@@ -196,18 +196,12 @@ export default function SecurityLoginActivity() {
       <div className="bg-white rounded-xl border border-slate-200">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-slate-100">
           <p className="text-sm font-medium text-slate-700">Recent sign-ins</p>
-          <div className="relative w-full sm:w-64">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, email or IP..."
-              className="w-full pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-orange-500/30"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search name, email or IP..."
+            className="w-full sm:w-64"
+          />
         </div>
 
         {filtered === null ? (

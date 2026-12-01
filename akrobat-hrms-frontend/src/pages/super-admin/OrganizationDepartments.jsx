@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../../components/common/PageHeader";
+import SearchInput from "../../components/common/SearchInput";
 import { apiClient } from "../../services/apiClient";
 
 // ---------------------------------------------------------------------
@@ -260,18 +261,13 @@ export default function OrganizationDepartments() {
 
           {/* ---------- Controls ---------- */}
           <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
-            <div className="relative flex-1 max-w-sm">
-              <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search departments..."
-                className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search departments..."
+              className="flex-1 max-w-sm"
+              inputClassName="bg-white"
+            />
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1">
