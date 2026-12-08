@@ -521,6 +521,10 @@ export default function UserFormModal({
     employment_status: user?.employment_status || "Active",
     work_location: user?.work_location || "",
     working_location: user?.working_location || "",
+    // OT (additional salary for overtime). When on, the employee gets the
+    // "Resume" (extra work) button after check-out. The OT cut-off is the
+    // employee's shift end, filled in by the backend.
+    ot_eligible: !!user?.ot_eligible,
     working_days_per_week: user?.working_days_per_week || 5,
     works_saturday: user?.works_saturday || false,
     // "1st & 3rd Saturday" alternate schedule -- only meaningful while
@@ -899,6 +903,10 @@ export default function UserFormModal({
 
     const orUndefined = (v) => (v ? v : undefined);
 
+    const otPayload = {
+      ot_eligible: !!form.ot_eligible && !form.is_part_time,
+    };
+
     setSaving(true);
     try {
       if (isEdit) {
@@ -924,6 +932,7 @@ export default function UserFormModal({
           employment_status: form.employment_status,
           work_location: form.work_location.trim() || undefined,
           working_location: orUndefined(form.working_location),
+          ...otPayload,
           // Only the leave days HR typed / changed are sent; omitting the
           // key leaves every existing entitlement untouched.
           leave_entitlements:
@@ -965,6 +974,7 @@ export default function UserFormModal({
           employment_status: form.employment_status,
           work_location: form.work_location.trim() || undefined,
           working_location: orUndefined(form.working_location),
+          ...otPayload,
           leave_entitlements:
             !form.is_part_time && entitlements.length
               ? entitlements
@@ -1419,6 +1429,27 @@ export default function UserFormModal({
                 />
               </Field>
             </div>
+
+            {/* OT eligibility. Not for part-time (they have no OT). */}
+            {!form.is_part_time && (
+              <div className="mt-4 rounded-lg border border-slate-200 p-3">
+                <label className="flex items-start gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={!!form.ot_eligible}
+                    onChange={(e) => set("ot_eligible", e.target.checked)}
+                  />
+                  <span>
+                    <span className="font-medium">OT eligible</span>
+                    <span className="block text-xs text-slate-400">
+                      Shows the Resume button after check-out. OT counts after
+                      the employee's shift end time.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
           </div>
 
           <div>

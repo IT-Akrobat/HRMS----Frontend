@@ -218,6 +218,9 @@ function EmployeeFormModal({
     employment_status: employee?.employment_status || "Active",
     work_location: employee?.work_location || "",
     working_location: employee?.working_location || "",
+    // OT: shows the Resume (extra work) button after check-out. The cut-off
+    // is the employee's shift end, filled in by the backend.
+    ot_eligible: !!employee?.ot_eligible,
     // Leave setup: scheme decides which leave boxes show (Singapore list /
     // MC only / Standard = Chennai 12-12-12). Days typed in the boxes are
     // kept in `entitlements`.
@@ -339,6 +342,8 @@ function EmployeeFormModal({
 
     const orUndefined = (v) => (v ? v : undefined);
 
+    const otPayload = { ot_eligible: !!form.ot_eligible };
+
     setSaving(true);
     try {
       if (isEdit) {
@@ -355,6 +360,7 @@ function EmployeeFormModal({
           employment_status: form.employment_status,
           work_location: form.work_location.trim() || undefined,
           working_location: orUndefined(form.working_location),
+          ...otPayload,
           leave_scheme: form.leave_scheme,
           leave_manager_id: orUndefined(form.leave_manager_id),
           // Only the leave days HR typed / changed are sent.
@@ -383,6 +389,7 @@ function EmployeeFormModal({
           employment_status: form.employment_status,
           work_location: form.work_location.trim() || undefined,
           working_location: orUndefined(form.working_location),
+          ...otPayload,
           leave_scheme: form.leave_scheme,
           leave_manager_id: orUndefined(form.leave_manager_id),
           leave_entitlements: entitlements.length ? entitlements : undefined,
@@ -687,6 +694,23 @@ function EmployeeFormModal({
                   getLabel={(o) => o}
                 />
               </Field>
+              <div className="sm:col-span-2 rounded-lg border border-slate-200 p-3">
+                <label className="flex items-start gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={!!form.ot_eligible}
+                    onChange={(e) => set("ot_eligible", e.target.checked)}
+                  />
+                  <span>
+                    <span className="font-medium">OT eligible</span>
+                    <span className="block text-xs text-slate-400">
+                      Shows the Resume button after check-out. OT counts after
+                      the employee's shift end time.
+                    </span>
+                  </span>
+                </label>
+              </div>
               <Field label="Employment Status">
                 <FilterDropdown
                   fullWidth

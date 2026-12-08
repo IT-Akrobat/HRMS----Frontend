@@ -5,6 +5,7 @@ import { useModalBackClose } from "../../../components/common/usemodalbackclose"
 import DatePicker from "../../../components/layout/DatePicker";
 import ExcelTab from "./ExcelTab";
 
+import OtStaffModal from "./OtStaffModal";
 import ReviewChangesSheet from "./ReviewChangesSheet";
 import { otCalculatorService } from "./otCalculatorService";
 import { exportOtExcel, readOtExcel } from "./otExcel";
@@ -24,6 +25,7 @@ export default function OtCalculator() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null); // { text, error }
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [staffOpen, setStaffOpen] = useState(false);
   const fileRef = useRef(null);
   useModalBackClose(reviewOpen, () => setReviewOpen(false));
 
@@ -181,11 +183,18 @@ export default function OtCalculator() {
           onEdit={handleEdit}
           onSave={handleSave}
           onReview={() => setReviewOpen(true)}
+          onManageStaff={() => setStaffOpen(true)}
           saving={saving}
           dirtyCount={dirtyCount}
           onMessage={(text, error = false) => setMessage({ text, error })}
         />
       )}
+
+      <OtStaffModal
+        open={staffOpen}
+        onClose={() => setStaffOpen(false)}
+        onChanged={load}
+      />
 
       <ReviewChangesSheet
         open={reviewOpen}

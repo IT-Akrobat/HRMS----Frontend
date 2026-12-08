@@ -2,8 +2,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Pencil,
   Save,
-  Search,
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -74,6 +74,7 @@ export default function ExcelTab({
   onEdit,
   onSave,
   onReview,
+  onManageStaff,
   saving,
   dirtyCount,
   onMessage,
@@ -215,17 +216,22 @@ export default function ExcelTab({
           {/* ---- Left: staff list ---- */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="p-3 border-b border-slate-100">
-              <div className="relative">
-                <Search
-                  size={14}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
+              <div className="flex items-center gap-2">
+                <SearchInput
                   value={webQuery}
-                  onChange={(e) => setWebQuery(e.target.value)}
+                  onChange={setWebQuery}
                   placeholder="Search staff..."
-                  className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400"
+                  className="flex-1 min-w-0"
                 />
+                <button
+                  type="button"
+                  onClick={onManageStaff}
+                  title="Manage OT staff"
+                  aria-label="Manage OT staff"
+                  className="w-9 h-9 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-orange-600 hover:border-orange-300 flex items-center justify-center"
+                >
+                  <Pencil size={15} />
+                </button>
               </div>
             </div>
             <div className="max-h-[64vh] overflow-y-auto p-2 space-y-0.5">
@@ -723,6 +729,14 @@ export default function ExcelTab({
                 className="flex-1"
                 inputClassName="min-h-[44px]"
               />
+              <button
+                type="button"
+                aria-label="Manage OT staff"
+                onClick={onManageStaff}
+                className="w-11 h-11 shrink-0 rounded-lg border border-slate-200 bg-white text-slate-600 flex items-center justify-center"
+              >
+                <Pencil size={18} />
+              </button>
               <button
                 type="button"
                 aria-label="Export Excel"
